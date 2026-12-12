@@ -25,7 +25,7 @@ function announce(msg) { status.textContent = msg; }
 function enemyPos(enemy) {
   const positions = enemyPositions(run);
   const i = run.combat.enemies.indexOf(enemy);
-  return positions[i] || { x: 930, y: 330 };
+  return positions[i] || { x: 905, y: 284 };
 }
 
 function toMap() {
@@ -46,7 +46,7 @@ function tryPlay(card, target = null) {
   }
   const def = CARDS[card.id];
   const hpBefore = run.hp;
-  playCard(run, card, target, { x: 250, y: 320 }, enemyPos);
+  playCard(run, card, target, { x: 205, y: 300 }, enemyPos);
   if (def.type === 'attack') sfx.attack();
   else if (def.fx.some(([op]) => op === 'block')) sfx.block();
   else if (def.fx.some(([op]) => op === 'poison')) sfx.poison();
@@ -264,7 +264,7 @@ resize();
 function pose(shot) {
   run.gold = 137;
   gainRelic(run, 'tide_amulet');
-  gainRelic(run, 'inkwell');
+  gainRelic(run, 'moon_compass');
   run.deck.push(makeCard('anchor_drop'), makeCard('lantern_flare'), makeCard('mapmakers_fury'));
   if (shot === 'map') {
     run.hp = 54;
@@ -280,7 +280,7 @@ function pose(shot) {
   if (shot === 'reward') {
     run.hp = 49;
     run.floor = 4;
-    run.reward = { gold: 38, cards: ['atlas_unbound', 'kraken_ink', 'lighthouse'], relic: 'storm_lantern', picked: false };
+    run.reward = { gold: 38, cards: ['ninth_wave', 'moonpull', 'atlas_unbound'], relic: 'storm_lantern', picked: false };
     run.screen = 'reward';
     return;
   }
@@ -300,20 +300,29 @@ function pose(shot) {
     c.enemies[0].intent = ['attack', 7];
   }
   const cc = run.combat;
-  cc.hand = ['ink_slash', 'lantern_flare', 'tide_poison', 'chart_guard', 'compass_cut'].map(makeCard);
+  cc.hand = ['tidal_surge', 'moonpull', 'ink_slash', 'chart_guard', 'ninth_wave'].map(makeCard);
   cc.energy = 3;
   cc.block = 8;
   cc.strength = 2;
   cc.turn = 3;
+  cc.tide = 2;          // FLOOD: attack cards show their +3 tag
+  cc.chain = 2;         // next card completes the Chart Combo
+  cc.lastType = 'skill'; // Crosswind ready for an attack
+  ui.hoverCard = cc.hand[0]; // damage preview chips over the enemies
+  if (shot === 'boss') {
+    // Pose the enraged phase: below half health, +2 Strength, Phase 2.
+    cc.enemies[0].hp = 54; // generic pose damage below leaves 41/100
+    cc.enemies[0].strength = 2;
+    cc.enemies[0].intent = ['attack', 13]; // +2 enrage Strength = ATK 15
+    cc.bossPhase = 2;
+  }
   cc.enemies[0].poison = 4;
   cc.enemies[0].vuln = 1;
   cc.enemies[0].hp = Math.max(9, cc.enemies[0].hp - 13);
   if (cc.enemies[1]) { cc.enemies[1].weak = 1; cc.enemies[1].block = 6; }
-  run.log = [
-    'You play Mapmaker\'s Fury. (+2 Strength)',
-    'Brine Venom seeps in — poison ticks each turn.',
-    'Read the intent bubbles before you end the turn.',
-  ];
+  run.log = shot === 'boss'
+    ? ['The Keeper ENRAGES at half health: +2 Strength!', 'Flood Tide: your attacks deal +3. Finish the chart!']
+    : ['The Tide FLOODS: your attacks deal +3.', 'One more card completes your Chart Combo ✦'];
   ui.mx = 640; ui.my = 640;
 }
 
