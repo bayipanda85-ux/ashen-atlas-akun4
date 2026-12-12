@@ -16,14 +16,14 @@ export function roundRect(ctx, x, y, w, h, r) {
 // lines, a compass rose and drifting ash.
 export function drawBackdrop(ctx, W, H, t, mood = 'sea') {
   const grad = ctx.createLinearGradient(0, 0, 0, H);
-  if (mood === 'boss') { grad.addColorStop(0, '#2a1020'); grad.addColorStop(0.6, '#3d1626'); grad.addColorStop(1, '#180a14'); }
-  else if (mood === 'rest') { grad.addColorStop(0, '#12291f'); grad.addColorStop(1, '#0a1a16'); }
-  else { grad.addColorStop(0, '#0d2b3a'); grad.addColorStop(0.55, '#10394a'); grad.addColorStop(1, '#081c28'); }
+  if (mood === 'boss') { grad.addColorStop(0, '#7c2d4e'); grad.addColorStop(0.55, '#93355a'); grad.addColorStop(1, '#4a1e3a'); }
+  else if (mood === 'rest') { grad.addColorStop(0, '#2e7d5b'); grad.addColorStop(0.6, '#1f6a52'); grad.addColorStop(1, '#14453a'); }
+  else { grad.addColorStop(0, '#2a8fb8'); grad.addColorStop(0.5, '#1f7aa8'); grad.addColorStop(1, '#155e86'); }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
   // latitude ink lines
-  ctx.strokeStyle = 'rgba(232,213,163,0.07)';
+  ctx.strokeStyle = 'rgba(255,244,214,0.16)';
   ctx.lineWidth = 1;
   for (let y = 60; y < H; y += 72) {
     ctx.beginPath();
@@ -47,14 +47,42 @@ export function drawBackdrop(ctx, W, H, t, mood = 'sea') {
       if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
     ctx.closePath();
-    ctx.fillStyle = 'rgba(216,190,138,0.16)';
+    ctx.fillStyle = 'rgba(246,222,168,0.26)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(232,213,163,0.35)';
+    ctx.strokeStyle = 'rgba(255,240,200,0.5)';
     ctx.lineWidth = 2;
     ctx.stroke();
   }
 
   drawCompassRose(ctx, 1150, 620, 62, t * 0.02);
+
+  // big warm sun glow, top-left, so the whole chart reads bright
+  const sun = ctx.createRadialGradient(150, 60, 10, 150, 60, 520);
+  sun.addColorStop(0, mood === 'boss' ? 'rgba(255,150,120,0.55)' : 'rgba(255,236,170,0.65)');
+  sun.addColorStop(1, 'rgba(255,236,170,0)');
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, 760, 560);
+  ctx.beginPath(); ctx.arc(150, 60, 42, 0, 6.29);
+  ctx.fillStyle = mood === 'boss' ? '#ffb59a' : '#fff3c4'; ctx.fill();
+  // god rays fanning across the water
+  ctx.save();
+  ctx.globalAlpha = 0.10;
+  ctx.fillStyle = '#fff7d6';
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.moveTo(150, 60);
+    ctx.lineTo(360 + i * 220, H);
+    ctx.lineTo(470 + i * 220, H);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+  // bright foam shore the fighters stand on
+  const shore = ctx.createLinearGradient(0, 392, 0, 492);
+  shore.addColorStop(0, 'rgba(255,240,200,0.0)');
+  shore.addColorStop(0.35, mood === 'boss' ? 'rgba(255,190,160,0.30)' : 'rgba(255,240,200,0.34)');
+  shore.addColorStop(1, 'rgba(255,240,200,0.0)');
+  ctx.fillStyle = shore;
+  ctx.fillRect(0, 392, W, 100);
 
   // moon + lantern glow
   const moon = ctx.createRadialGradient(1120, 90, 4, 1120, 90, 130);
@@ -65,11 +93,12 @@ export function drawBackdrop(ctx, W, H, t, mood = 'sea') {
   ctx.fillRect(960, 0, 320, 260);
   ctx.beginPath(); ctx.arc(1120, 90, 30, 0, 6.29);
   ctx.fillStyle = '#f4e3b2'; ctx.fill();
-  ctx.beginPath(); ctx.arc(1106, 82, 26, 0, 6.29);
-  ctx.fillStyle = mood === 'boss' ? '#2a1020' : '#0e2f40'; ctx.fill();
+  ctx.beginPath(); ctx.arc(1112, 84, 7, 0, 6.29);
+  ctx.fillStyle = 'rgba(190,160,110,0.5)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(1132, 100, 5, 0, 6.29); ctx.fill();
 
   // waves along the floor
-  ctx.strokeStyle = 'rgba(127,212,255,0.18)';
+  ctx.strokeStyle = 'rgba(200,240,255,0.45)';
   ctx.lineWidth = 2;
   for (let row = 0; row < 3; row++) {
     ctx.beginPath();
@@ -127,8 +156,8 @@ export function drawHero(ctx, x, y, scale, t, hurt = 0) {
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
   // cloak
   const cloak = ctx.createLinearGradient(0, -70, 0, 95);
-  cloak.addColorStop(0, hurt > 0 ? '#8e3b4a' : '#274b63');
-  cloak.addColorStop(1, '#12293a');
+  cloak.addColorStop(0, hurt > 0 ? '#c94f66' : '#2f7fb8');
+  cloak.addColorStop(1, '#1b4f7a');
   ctx.beginPath();
   ctx.moveTo(0, -78);
   ctx.bezierCurveTo(38, -70, 46, -10, 54, 92);
@@ -145,7 +174,7 @@ export function drawHero(ctx, x, y, scale, t, hurt = 0) {
   ctx.fillRect(-7, 4, 14, 16);
   // hood + face
   ctx.beginPath(); ctx.arc(0, -58, 30, 0, 6.29);
-  ctx.fillStyle = '#1b3a4f'; ctx.fill();
+  ctx.fillStyle = '#2a6ea3'; ctx.fill();
   ctx.strokeStyle = 'rgba(232,185,60,0.8)'; ctx.stroke();
   ctx.beginPath(); ctx.arc(0, -54, 19, 0, 6.29);
   ctx.fillStyle = '#e8c39a'; ctx.fill();
@@ -159,7 +188,7 @@ export function drawHero(ctx, x, y, scale, t, hurt = 0) {
   ctx.beginPath(); ctx.moveTo(-17, -66); ctx.quadraticCurveTo(-22, -30, -16, -8); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(17, -66); ctx.quadraticCurveTo(22, -30, 16, -8); ctx.stroke();
   // lantern arm (right)
-  ctx.strokeStyle = '#274b63'; ctx.lineWidth = 13; ctx.lineCap = 'round';
+  ctx.strokeStyle = '#2f7fb8'; ctx.lineWidth = 13; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(30, -22); ctx.quadraticCurveTo(58, -8, 66, 18); ctx.stroke();
   const sway = Math.sin(t * 2.4) * 4;
   ctx.save(); ctx.translate(66 + sway, 34);
@@ -174,7 +203,7 @@ export function drawHero(ctx, x, y, scale, t, hurt = 0) {
   ctx.beginPath(); ctx.moveTo(-8, -16); ctx.lineTo(0, -26); ctx.lineTo(8, -16); ctx.stroke();
   ctx.restore();
   // chart scroll (left)
-  ctx.strokeStyle = '#274b63'; ctx.lineWidth = 13;
+  ctx.strokeStyle = '#2f7fb8'; ctx.lineWidth = 13;
   ctx.beginPath(); ctx.moveTo(-30, -22); ctx.quadraticCurveTo(-56, -4, -60, 16); ctx.stroke();
   ctx.save(); ctx.translate(-62, 26); ctx.rotate(0.5);
   roundRect(ctx, -9, -26, 18, 52, 8);
@@ -200,9 +229,15 @@ export function drawEnemy(ctx, enemy, x, y, scale, t) {
   ctx.scale(scale, scale);
   ctx.beginPath(); ctx.ellipse(0, 92, 56, 12, 0, 0, 6.29);
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
-  const body = enemy.flash > 0.3 ? '#f2f2f2' : `hsl(${hue}, 42%, 34%)`;
-  const dark = enemy.flash > 0.3 ? '#cfcfcf' : `hsl(${hue}, 48%, 22%)`;
-  const light = `hsl(${hue}, 65%, 58%)`;
+  const body = enemy.flash > 0.3 ? '#ffffff' : `hsl(${hue}, 68%, 52%)`;
+  const dark = enemy.flash > 0.3 ? '#e2e8f0' : `hsl(${hue}, 60%, 34%)`;
+  const light = `hsl(${hue}, 85%, 72%)`;
+  // bright rim so silhouettes pop off the sea
+  ctx.beginPath(); ctx.arc(0, -6, 86, 0, 6.29);
+  const halo = ctx.createRadialGradient(0, -6, 20, 0, -6, 86);
+  halo.addColorStop(0, `hsla(${hue}, 90%, 78%, 0.38)`);
+  halo.addColorStop(1, `hsla(${hue}, 90%, 78%, 0)`);
+  ctx.fillStyle = halo; ctx.fill();
 
   if (kind === 'wraith') {
     ctx.beginPath();
@@ -326,10 +361,37 @@ export function drawEnemy(ctx, enemy, x, y, scale, t) {
         ctx.stroke();
       }
     }
+  } else if (kind === 'moth') {
+    // great glowing wings, a lantern-belly, feathery antennae
+    for (const side of [-1, 1]) {
+      ctx.save(); ctx.scale(side, 1); ctx.rotate(-0.25 + Math.sin(t * 6) * 0.08);
+      ctx.beginPath(); ctx.ellipse(52, -34, 52, 26, -0.5, 0, 6.29);
+      ctx.fillStyle = light; ctx.globalAlpha = 0.9; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.ellipse(44, 8, 40, 20, 0.5, 0, 6.29);
+      ctx.fillStyle = body; ctx.fill();
+      ctx.beginPath(); ctx.arc(66, -44, 11, 0, 6.29); ctx.fillStyle = '#fff3c4'; ctx.fill();
+      ctx.beginPath(); ctx.arc(66, -44, 5, 0, 6.29); ctx.fillStyle = dark; ctx.fill();
+      ctx.restore();
+    }
+    ctx.beginPath(); ctx.ellipse(0, 6, 24, 58, 0, 0, 6.29); ctx.fillStyle = dark; ctx.fill();
+    const belly = ctx.createRadialGradient(0, 26, 2, 0, 26, 34);
+    belly.addColorStop(0, 'rgba(255,220,130,0.95)'); belly.addColorStop(1, 'rgba(255,220,130,0)');
+    ctx.fillStyle = belly; ctx.beginPath(); ctx.arc(0, 26, 34, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -52, 22, 0, 6.29); ctx.fillStyle = body; ctx.fill();
+    eye(ctx, -9, -55, 6, '#fff3c4'); eye(ctx, 9, -55, 6, '#fff3c4');
+    ctx.strokeStyle = light; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    for (const side of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(side * 8, -70);
+      ctx.quadraticCurveTo(side * 30, -96, side * 44, -92); ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath(); ctx.moveTo(side * (16 + i * 9), -82 - i * 4);
+        ctx.lineTo(side * (22 + i * 9), -70 - i * 4); ctx.stroke();
+      }
+    }
   } else { // keeper — the boss, a giant chart-golem with a compass crown
     const robe = ctx.createLinearGradient(0, -60, 0, 95);
-    robe.addColorStop(0, enemy.flash > 0.3 ? '#f2f2f2' : '#46538a');
-    robe.addColorStop(1, enemy.flash > 0.3 ? '#cfcfcf' : '#232c52');
+    robe.addColorStop(0, enemy.flash > 0.3 ? '#ffffff' : '#6d5bd0');
+    robe.addColorStop(1, enemy.flash > 0.3 ? '#e2e8f0' : '#3d2f8f');
     ctx.beginPath();
     ctx.moveTo(-54, 92); ctx.lineTo(-46, -28); ctx.quadraticCurveTo(-30, -50, 0, -50);
     ctx.quadraticCurveTo(30, -50, 46, -28); ctx.lineTo(54, 92); ctx.closePath();
@@ -350,7 +412,7 @@ export function drawEnemy(ctx, enemy, x, y, scale, t) {
       ctx.quadraticCurveTo(0, 6 + i * 26, 42, -6 + i * 26);
       ctx.stroke();
     }
-    ctx.beginPath(); ctx.arc(0, -66, 34, 0, 6.29); ctx.fillStyle = '#2c3763'; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -66, 34, 0, 6.29); ctx.fillStyle = '#54449e'; ctx.fill();
     ctx.strokeStyle = 'rgba(232,185,60,0.85)'; ctx.lineWidth = 2.5; ctx.stroke();
     drawCompassRose(ctx, 0, -112, 30, t * 0.3);
     eye(ctx, -13, -70, 6, '#ffb35c'); eye(ctx, 13, -70, 6, '#ffb35c');
