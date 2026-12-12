@@ -93,7 +93,7 @@ export function newRun(seed) {
   return {
     seed, rng,
     screen: 'title',
-    hp: 78, maxHp: 78, gold: 60,
+    hp: 84, maxHp: 84, gold: 70,
     deck: STARTER_DECK.map(makeCard),
     relics: [],
     map: generateMap(rng),
@@ -118,7 +118,7 @@ export function reachableNodes(run) {
 function scaledHp(run, def) {
   const [lo, hi] = def.hp;
   const base = run.rng.int(lo, hi);
-  return base + Math.floor(run.floor * (def.boss ? 0 : 1.0));
+  return base + Math.floor(run.floor * (def.boss ? 0 : 1.6));
 }
 
 export function startCombat(run, kind) {
@@ -140,6 +140,11 @@ export function startCombat(run, kind) {
     hand: [], discardPile: [], exhaustPile: [],
     energy: 0, maxEnergy: 3,
     block: 0, strength: 0, weak: 0, vuln: 0, thorns: 0, blockPerTurn: 0,
+    // Tide: -3 (deep Ebb) .. +3 (full Flood). Attacks push it up, skills
+    // pull it down. Flood (>=2) adds +3 attack damage; Ebb (<=-2) adds
+    // +4 Block and +2 Poison to skills. It drifts 1 step to calm each turn.
+    tide: run.relics.includes('moon_compass') ? 2 : 0,
+    chain: 0, lastType: null, attackBonus: 0, bossPhase: 1,
     selected: null, busy: false, floaters: [], shake: 0,
   };
   if (run.relics.includes('tide_amulet')) run.combat.block += 4;
@@ -166,11 +171,11 @@ export function intentText(enemy) {
   const m = enemy.intent;
   if (!m) return '';
   const str = enemy.strength;
-  if (m[0] === 'attack') return `⚔ ${Math.max(0, m[1] + str)}`;
-  if (m[0] === 'multi') return `⚔ ${Math.max(0, m[2] + str)}×${m[1]}`;
-  if (m[0] === 'block') return `⛨ ${m[1]}`;
-  if (m[0] === 'buff') return `▲ +${m[2]} Str`;
-  if (m[0] === 'debuff') return m[1] === 'weak' ? `▼ Weak ${m[2]}` : `▼ Vuln ${m[2]}`;
+  if (m[0] === 'attack') return `⚔ ATK ${Math.max(0, m[1] + str)}`;
+  if (m[0] === 'multi') return `⚔ ATK ${Math.max(0, m[2] + str)}×${m[1]}`;
+  if (m[0] === 'block') return `⛨ BLOCK ${m[1]}`;
+  if (m[0] === 'buff') return `▲ STR +${m[2]}`;
+  if (m[0] === 'debuff') return m[1] === 'weak' ? `▼ WEAK ${m[2]}` : `▼ VULN ${m[2]}`;
   return '?';
 }
 
@@ -202,6 +207,9 @@ function drawCards(run, n) {
 export function beginPlayerTurn(run, first = false) {
   const c = run.combat;
   c.turn++;
+  c.chain = 0;
+  c.lastType = null;
+  if (!first && c.tide !== 0) c.tide -= Math.sign(c.tide); // tide calms toward 0
   c.block = first ? c.block : 0;
   if (c.blockPerTurn) c.block += c.blockPerTurn;
   c.energy = c.maxEnergy + (first && run.relics.includes('storm_lantern') ? 1 : 0);
@@ -218,7 +226,7 @@ function floater(run, x, y, text, color) {
 // Damage to an enemy, honouring Vulnerable, Weak (on the player) and Block.
 export function damageEnemy(run, enemy, amount, at) {
   const c = run.combat;
-  let dmg = amount + c.strength;
+  let dmg = amount + c.strength + (c.attackBonus || 0);
   if (c.weak > 0) dmg = Math.floor(dmg * 0.75);
   if (enemy.vuln > 0) dmg = Math.floor(dmg * 1.5);
   dmg = Math.max(0, dmg);
@@ -234,8 +242,73 @@ export function damageEnemy(run, enemy, amount, at) {
     enemy.hp = 0;
     floater(run, at.x, at.y - 34, 'SUNK!', '#ff6b6b');
     pushLog(run, `${enemy.name} dissolves into the chart.`);
+  } else if (!enemy.dead) {
+    checkBossPhase(run, enemy, at);
   }
   return through;
+}
+
+// The Keeper fights in phases: at half health he enrages (+2 Strength),
+// at a quarter he turns desperate (+2 more, and armours up with Block).
+export function checkBossPhase(run, enemy, at = { x: 900, y: 240 }) {
+  const c = run.combat;
+  if (!c || !enemy.def.boss || enemy.dead) return;
+  const frac = enemy.hp / enemy.maxHp;
+  if (frac <= 0.25 && c.bossPhase < 3) {
+    c.bossPhase = 3;
+    enemy.strength += 2;
+    enemy.block += 10;
+    floater(run, at.x, at.y - 70, '☠ DESPERATE! +2 STR', '#ff4d6d');
+    pushLog(run, 'The Keeper is desperate: +2 Strength and 10 Block!');
+  } else if (frac <= 0.5 && c.bossPhase < 2) {
+    c.bossPhase = 2;
+    enemy.strength += 2;
+    floater(run, at.x, at.y - 70, '🔥 ENRAGED! +2 STR', '#ff8fa3');
+    pushLog(run, 'The Keeper ENRAGES at half health: +2 Strength!');
+  }
+}
+
+export function tideName(tide) {
+  return tide >= 2 ? 'FLOOD' : tide <= -2 ? 'EBB' : 'CALM';
+}
+
+// Bonuses the next play of this card would get from Tide + alternating
+// Crosswind (playing a different type than your last card: +2).
+export function cardBonuses(run, card) {
+  const c = run.combat;
+  const def = cardDef(card);
+  const crosswind = c.lastType && c.lastType !== def.type;
+  return {
+    dmg: (def.type === 'attack' && c.tide >= 2 ? 3 : 0) + (def.type === 'attack' && crosswind ? 2 : 0),
+    block: (def.type === 'skill' && c.tide <= -2 ? 4 : 0) + (def.type === 'skill' && crosswind ? 2 : 0),
+    poison: def.type === 'skill' && c.tide <= -2 ? 2 : 0,
+    crosswind: !!crosswind,
+  };
+}
+
+// Exact HP damage this card would deal to this enemy right now (through
+// Block), so the UI can preview it before the player commits.
+export function previewDamage(run, card, enemy) {
+  const c = run.combat;
+  const def = cardDef(card);
+  const up = card.upgraded ? 3 : 0;
+  const bonus = cardBonuses(run, card).dmg;
+  let block = enemy.block;
+  let total = 0;
+  const hit = (amount) => {
+    let dmg = amount + c.strength + bonus;
+    if (c.weak > 0) dmg = Math.floor(dmg * 0.75);
+    if (enemy.vuln > 0) dmg = Math.floor(dmg * 1.5);
+    dmg = Math.max(0, dmg);
+    const through = Math.max(0, dmg - block);
+    block = Math.max(0, block - dmg);
+    total += through;
+  };
+  for (const [op, a, b] of def.fx) {
+    if (op === 'dmg' || op === 'dmgAll') hit(a + up);
+    else if (op === 'hits' || op === 'randomHits') for (let i = 0; i < a; i++) hit(b + up);
+  }
+  return total;
 }
 
 export function damagePlayer(run, amount, source) {
@@ -249,7 +322,7 @@ export function damagePlayer(run, amount, source) {
   const through = dmg - blocked;
   run.hp -= through;
   c.shake = Math.min(1, 0.35 + through * 0.05);
-  floater(run, 250, 300, through ? `-${through}` : 'Blocked!', through ? '#ff6b6b' : '#9fd8ff');
+  floater(run, 205, 262, through ? `-${through}` : 'Blocked!', through ? '#ff6b6b' : '#9fd8ff');
   if (source && c.thorns > 0 && through >= 0 && !source.dead) {
     source.hp -= c.thorns;
     source.flash = 1;
@@ -266,7 +339,7 @@ export function damagePlayer(run, amount, source) {
 
 export function needsTarget(card) {
   const def = cardDef(card);
-  return def.fx.some(([op]) => ['dmg', 'hits', 'poison', 'weak', 'vuln'].includes(op));
+  return def.fx.some(([op]) => ['dmg', 'hits', 'poison', 'weak', 'vuln'].includes(op)) && !def.fx.some(([op]) => op.endsWith('All'));
 }
 
 export function canPlay(run, card) {
@@ -283,6 +356,11 @@ export function playCard(run, card, target, at, enemyPos) {
   c.hand = c.hand.filter((h) => h.uid !== card.uid);
   run.stats.cardsPlayed++;
   const up = card.upgraded ? 3 : 0;
+  const bonus = cardBonuses(run, card);
+  c.attackBonus = bonus.dmg;
+  let blockBonusLeft = bonus.block;
+  let poisonBonusLeft = bonus.poison;
+  let tideShift = 0;
   let exhaust = def.type === 'power';
   const alive = () => c.enemies.filter((e) => !e.dead);
   const pickTarget = () => (target && !target.dead ? target : alive()[0]);
@@ -302,18 +380,22 @@ export function playCard(run, card, target, at, enemyPos) {
           damageEnemy(run, victim, b + up, enemyPos(victim));
         }
         break;
-      case 'block': c.block += a + up; floater(run, 250, 340, `+${a + up} Block`, '#9fd8ff'); break;
+      case 'block': { const gain = a + up + blockBonusLeft; blockBonusLeft = 0;
+        c.block += gain; floater(run, 205, 330, `+${gain} Block`, '#9fd8ff'); break; }
       case 'draw': drawCards(run, a); break;
       case 'energy': c.energy += a; break;
-      case 'poison': if (t) { t.poison += a + up; floater(run, pos.x, pos.y - 20, `☠ ${a + up}`, '#8be06a'); } break;
+      case 'poison': if (t) { const amt = a + up + poisonBonusLeft; poisonBonusLeft = 0;
+        t.poison += amt; floater(run, pos.x, pos.y - 20, `☠ ${amt}`, '#8be06a'); } break;
+      case 'poisonAll': for (const e of alive()) { e.poison += a + up + poisonBonusLeft; floater(run, enemyPos(e).x, enemyPos(e).y - 20, `☠ ${a + up + poisonBonusLeft}`, '#8be06a'); } poisonBonusLeft = 0; break;
+      case 'tideShift': tideShift += a; break;
       case 'weak': if (t) t.weak += a; break;
       case 'weakAll': for (const e of alive()) e.weak += a; break;
       case 'vuln': if (t) t.vuln += a; break;
       case 'vulnAll': for (const e of alive()) e.vuln += a; break;
-      case 'strength': c.strength += a; floater(run, 250, 340, `+${a} Strength`, '#ffb35c'); break;
+      case 'strength': c.strength += a; floater(run, 205, 330, `+${a} Strength`, '#ffb35c'); break;
       case 'thorns': c.thorns += a; break;
       case 'blockPerTurn': c.blockPerTurn += a; break;
-      case 'heal': run.hp = Math.min(run.maxHp, run.hp + a + up); floater(run, 250, 340, `+${a + up} HP`, '#8be06a'); break;
+      case 'heal': run.hp = Math.min(run.maxHp, run.hp + a + up); floater(run, 205, 330, `+${a + up} HP`, '#8be06a'); break;
       case 'exhaustSelf': exhaust = true; break;
       default: break;
     }
@@ -321,7 +403,29 @@ export function playCard(run, card, target, at, enemyPos) {
   if (exhaust) c.exhaustPile.push(card);
   else c.discardPile.push(card);
   c.selected = null;
+  c.attackBonus = 0;
+  // Tide + combo chain: attacks flood, skills ebb, powers stir the water.
+  const tideBefore = c.tide;
+  c.tide = Math.max(-3, Math.min(3,
+    c.tide + (def.type === 'attack' ? 1 : def.type === 'skill' ? -1 : 1) + tideShift));
+  if (tideName(c.tide) !== tideName(tideBefore) && tideName(c.tide) !== 'CALM') {
+    floater(run, 640, 210, c.tide >= 2 ? '🌊 FLOOD! Attacks +3' : '🌙 EBB! Skills +4 Block', '#8fe3ff');
+    pushLog(run, c.tide >= 2 ? 'The Tide FLOODS: your attacks deal +3.' : 'The Tide EBBS: your skills gain +4 Block, +2 Poison.');
+  }
+  c.chain++;
+  c.lastType = def.type;
+  if (bonus.crosswind && (bonus.dmg || bonus.block)) {
+    pushLog(run, `Crosswind! Alternating types grants +2 to ${def.name}.`);
+  }
   pushLog(run, `You play ${def.name}.`);
+  // Every 3rd card in a turn completes a Chart Combo.
+  if (c.chain % 3 === 0 && !c.enemies.every((e) => e.dead)) {
+    c.block += 4;
+    drawCards(run, 1);
+    if (run.relics.includes('tideglass')) c.energy += 1;
+    floater(run, 205, 300, '✦ CHART COMBO! Draw 1, +4 Block', '#ffd166');
+    pushLog(run, `Chart Combo (${c.chain} cards): draw 1, gain 4 Block${run.relics.includes('tideglass') ? ', +1 Energy' : ''}.`);
+  }
   checkCombatEnd(run);
   return true;
 }
@@ -344,7 +448,7 @@ export function endTurn(run, enemyPos) {
     else if (m[0] === 'buff') e.strength += m[2];
     else if (m[0] === 'debuff') {
       if (m[1] === 'weak') c.weak += m[2]; else c.vuln += m[2];
-      floater(run, 250, 300, m[1] === 'weak' ? 'Weakened!' : 'Vulnerable!', '#c9a6ff');
+      floater(run, 205, 262, m[1] === 'weak' ? 'Weakened!' : 'Vulnerable!', '#c9a6ff');
     }
     if (e.poison > 0 && !e.dead) {
       e.hp -= e.poison;
@@ -353,6 +457,7 @@ export function endTurn(run, enemyPos) {
       floater(run, p.x, p.y - 18, `☠ -${e.poison}`, '#8be06a');
       e.poison = Math.max(0, e.poison - 1);
       if (e.hp <= 0) { e.dead = true; e.hp = 0; pushLog(run, `Poison sinks ${e.name}.`); }
+      else checkBossPhase(run, e, p);
     }
     if (e.weak > 0) e.weak--;
     if (e.vuln > 0) e.vuln--;
@@ -387,6 +492,7 @@ export function gainRelic(run, id) {
   run.relics.push(id);
   if (id === 'brass_key') { run.gold += 30; run.stats.goldEarned += 30; }
   if (id === 'coral_heart') { run.maxHp += 12; run.hp = Math.min(run.maxHp, run.hp + 12); }
+  if (id === 'chart_ring') { run.maxHp += 6; run.hp = Math.min(run.maxHp, run.hp + 6); }
   pushLog(run, `Relic claimed: ${RELICS[id].name}.`);
 }
 
@@ -395,11 +501,11 @@ export function checkCombatEnd(run) {
   if (!c || run.over) return false;
   if (!c.enemies.every((e) => e.dead)) return false;
   const kind = c.kind;
-  let gold = kind === 'boss' ? 0 : run.rng.int(14, 26) + (kind === 'elite' ? 22 : 0);
+  let gold = kind === 'boss' ? 0 : run.rng.int(18, 30) + (kind === 'elite' ? 24 : 0);
   if (run.relics.includes('lucky_doubloon')) gold = Math.floor(gold * 1.5);
   run.gold += gold;
   run.stats.goldEarned += gold;
-  if (run.relics.includes('gull_feather')) run.hp = Math.min(run.maxHp, run.hp + 3);
+  run.hp = Math.min(run.maxHp, run.hp + 4 + (run.relics.includes('gull_feather') ? 3 : 0)); // catch your breath
   if (kind === 'boss') {
     run.over = true;
     run.won = true;
@@ -460,6 +566,32 @@ export function resolveEvent(run, choice) {
       break;
     }
     case 'wreck_search': run.gold += 35; run.stats.goldEarned += 35; text = 'You salvage 35 gold from the rigging.'; break;
+    case 'pool_bathe':
+      run.hp = Math.min(run.maxHp, run.hp + 12);
+      run.deck.push(makeCard('moonpull'));
+      text = 'Moonwater mends you (+12 HP) and Moonpull joins your deck.';
+      break;
+    case 'pool_bottle': run.gold += 55; run.stats.goldEarned += 55; text = 'The silver water sells for 55 gold.'; break;
+    case 'pool_study': {
+      const plain = run.deck.filter((c) => !c.upgraded && !CARDS[c.id].unplayable);
+      if (plain.length) { const c = run.rng.pick(plain); c.upgraded = true; text = `The ripples sharpen ${CARDS[c.id].name} into ${CARDS[c.id].name}+.`; }
+      else text = 'The ripples only show your own reflection.';
+      break;
+    }
+    case 'ghost_read': {
+      run.hp = Math.max(1, run.hp - 5);
+      const rare = run.rng.pick(Object.keys(CARDS).filter((id) => CARDS[id].rarity === 'rare'));
+      run.deck.push(makeCard(rare));
+      text = `The ghost road burns your eyes (-5 HP) but teaches you ${CARDS[rare].name}.`;
+      break;
+    }
+    case 'ghost_burn': {
+      const i = run.deck.findIndex((c) => c.id === 'sodden_page');
+      if (i >= 0) { run.deck.splice(i, 1); text = 'The chart burns clean — a Sodden Page leaves your deck.'; }
+      else { run.hp = Math.min(run.maxHp, run.hp + 8); text = 'Warm ghost-light heals you for 8 HP.'; }
+      break;
+    }
+    case 'ghost_copy': run.gold += 40; run.stats.goldEarned += 40; text = 'A collector pays 40 gold for the copy.'; break;
     default: text = 'You chart the spot and move on.';
   }
   ev.resolved = text;
