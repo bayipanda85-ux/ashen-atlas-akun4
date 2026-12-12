@@ -4,13 +4,13 @@
 
 import { CARDS, CARD_TYPES, RELICS, NODE_KINDS } from './data.js';
 import { drawBackdrop, drawHero, drawEnemy, drawGlyph, roundRect } from './art.js';
-import { cardDef, intentText, intentDetail, reachableNodes, canPlay, needsTarget } from './engine.js';
+import { cardDef, intentText, intentDetail, reachableNodes, canPlay, needsTarget, cardBonuses, previewDamage, tideName } from './engine.js';
 
 export const W = 1280;
 export const H = 720;
 
-const INK = '#f4e3b2';
-const DIM = '#b8c7cf';
+const INK = '#fff7dd';
+const DIM = '#dff2fb';
 const GOLD = '#e8b93c';
 
 function text(ctx, str, x, y, size = 18, color = INK, align = 'left', weight = '600') {
@@ -36,7 +36,7 @@ function wrap(ctx, str, x, y, maxWidth, size, color, lineHeight = size * 1.25, a
   return lines.length;
 }
 
-function panel(ctx, x, y, w, h, fill = 'rgba(10,26,36,0.88)') {
+function panel(ctx, x, y, w, h, fill = 'rgba(10,52,78,0.90)') {
   roundRect(ctx, x, y, w, h, 14);
   ctx.fillStyle = fill;
   ctx.fill();
@@ -48,7 +48,7 @@ function panel(ctx, x, y, w, h, fill = 'rgba(10,26,36,0.88)') {
 function button(ctx, ui, x, y, w, h, label, action, data = null, opts = {}) {
   const hover = ui.mx >= x && ui.mx <= x + w && ui.my >= y && ui.my <= y + h;
   roundRect(ctx, x, y, w, h, 10);
-  ctx.fillStyle = opts.disabled ? 'rgba(60,66,74,0.85)' : hover ? '#8e4a22' : 'rgba(38,64,84,0.95)';
+  ctx.fillStyle = opts.disabled ? 'rgba(100,116,139,0.9)' : hover ? '#d96c2c' : 'rgba(16,94,140,0.97)';
   ctx.fill();
   ctx.strokeStyle = opts.disabled ? '#555c66' : GOLD;
   ctx.lineWidth = hover && !opts.disabled ? 3 : 2;
@@ -85,7 +85,7 @@ function statusChips(ctx, x, y, entries) {
     ctx.font = '700 14px Georgia, serif';
     const w = ctx.measureText(str).width + 18;
     roundRect(ctx, cx, y, w, 24, 12);
-    ctx.fillStyle = 'rgba(8,20,28,0.85)';
+    ctx.fillStyle = 'rgba(8,47,73,0.92)';
     ctx.fill();
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.5;
@@ -99,7 +99,7 @@ function statusChips(ctx, x, y, entries) {
 export function drawCard(ctx, card, x, y, w, opts = {}) {
   const def = cardDef(card);
   const kind = CARD_TYPES[def.type];
-  const h = w * 1.42;
+  const h = w * 1.36;
   ctx.save();
   if (opts.angle) {
     ctx.translate(x + w / 2, y + h / 2);
@@ -114,7 +114,8 @@ export function drawCard(ctx, card, x, y, w, opts = {}) {
   ctx.fill();
   const frameGrad = ctx.createLinearGradient(x, y, x, y + h);
   frameGrad.addColorStop(0, kind.frame);
-  frameGrad.addColorStop(1, '#1c2733');
+  frameGrad.addColorStop(0.55, kind.frame);
+  frameGrad.addColorStop(1, '#173a5e');
   roundRect(ctx, x, y, w, h, 12);
   ctx.fillStyle = frameGrad;
   ctx.fill();
@@ -123,27 +124,43 @@ export function drawCard(ctx, card, x, y, w, opts = {}) {
   ctx.stroke();
   // name banner
   roundRect(ctx, x + 7, y + 7, w - 14, 30, 7);
-  ctx.fillStyle = 'rgba(8,16,22,0.75)';
+  ctx.fillStyle = '#fff3cf';
   ctx.fill();
-  text(ctx, def.name + (card.upgraded ? '+' : ''), x + w / 2, y + 23, w > 150 ? 16 : 13.5, INK, 'center', '700');
+  ctx.strokeStyle = 'rgba(90,60,20,0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+  text(ctx, def.name + (card.upgraded ? '+' : ''), x + w / 2, y + 23, w > 150 ? 16 : 13.5, '#26303c', 'center', '800');
   // art window
   const artY = y + 43, artH = h * 0.34;
   const artGrad = ctx.createRadialGradient(x + w / 2, artY + artH / 2, 6, x + w / 2, artY + artH / 2, w * 0.62);
-  artGrad.addColorStop(0, kind.glow + '55');
-  artGrad.addColorStop(1, 'rgba(8,20,28,0.9)');
+  artGrad.addColorStop(0, '#fff7dd');
+  artGrad.addColorStop(0.55, kind.glow);
+  artGrad.addColorStop(1, kind.frame);
   roundRect(ctx, x + 9, artY, w - 18, artH, 8);
   ctx.fillStyle = artGrad;
   ctx.fill();
   ctx.strokeStyle = 'rgba(244,227,178,0.35)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
-  drawGlyph(ctx, def.art, x + w / 2, artY + artH / 2, Math.min(74, w * 0.46), kind.glow);
+  drawGlyph(ctx, def.art, x + w / 2, artY + artH / 2, Math.min(74, w * 0.46), '#173a5e');
   // type ribbon
   const rarityColor = { starter: '#9aa3b2', common: '#cfd8e3', uncommon: '#7fd4ff', rare: GOLD, curse: '#8a93a2' }[def.rarity];
-  text(ctx, `${kind.label} · ${def.rarity.toUpperCase()}`, x + w / 2, artY + artH + 15, 11.5, rarityColor, 'center', '700');
-  // rules text
+  text(ctx, `${kind.label} · ${def.rarity.toUpperCase()}`, x + w / 2, artY + artH + 14, 11.5, rarityColor, 'center', '800');
+  // rules text on bright parchment — readable at a glance, never clipped
   const body = card.upgraded ? def.text.replace(/\d+/g, (n) => String(Number(n) + 3)) : def.text;
-  wrap(ctx, body, x + w / 2, artY + artH + 38, w - 24, w > 150 ? 15 : 13, '#eef3f6', 19);
+  const rulesY = artY + artH + 26;
+  roundRect(ctx, x + 8, rulesY, w - 16, y + h - rulesY - 8, 8);
+  ctx.fillStyle = '#fff8e1';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(90,60,20,0.45)'; ctx.lineWidth = 1.5; ctx.stroke();
+  wrap(ctx, body, x + w / 2, rulesY + 16, w - 26, w > 150 ? 15 : 13.5, '#26303c', 18);
+  if (opts.tag) {
+    ctx.font = '800 12px Georgia, serif';
+    const tw = ctx.measureText(opts.tag).width + 20;
+    roundRect(ctx, x + w / 2 - tw / 2, artY + artH - 24, tw, 20, 10);
+    ctx.fillStyle = opts.tagColor || '#0e7490';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+    text(ctx, opts.tag, x + w / 2, artY + artH - 13, 12, '#ffffff', 'center', '800');
+  }
   // cost orb
   ctx.beginPath(); ctx.arc(x + 4, y + 4, 19, 0, 6.29);
   const orb = ctx.createRadialGradient(x - 2, y - 2, 2, x + 4, y + 4, 20);
@@ -160,22 +177,35 @@ export function drawCard(ctx, card, x, y, w, opts = {}) {
 }
 
 function topBar(ctx, run, ui) {
-  panel(ctx, 14, 12, W - 28, 52, 'rgba(8,22,32,0.92)');
+  panel(ctx, 14, 12, W - 28, 52, 'rgba(8,47,73,0.94)');
   drawGlyph(ctx, 'heart', 46, 38, 30, '#ff8fa3');
   hpBar(ctx, 70, 29, 190, run.hp, run.maxHp);
   drawGlyph(ctx, 'coin', 300, 38, 30, GOLD);
   text(ctx, `${run.gold} gold`, 322, 39, 19, GOLD);
   text(ctx, `Floor ${Math.max(1, run.floor)} / 9`, 452, 39, 18, DIM);
-  text(ctx, `Deck ${run.deck.length} cards`, 580, 39, 18, DIM);
-  // relics
-  let rx = 760;
+  text(ctx, `Deck ${run.deck.length}`, 580, 39, 18, DIM);
+  // relics — icon + NAME pills, so the HUD says what you carry
+  let rx = 716;
+  const shown = [];
   for (const id of run.relics) {
-    ctx.beginPath(); ctx.arc(rx, 38, 19, 0, 6.29);
-    ctx.fillStyle = 'rgba(38,64,84,0.95)'; ctx.fill();
-    ctx.strokeStyle = GOLD; ctx.lineWidth = 1.5; ctx.stroke();
-    drawGlyph(ctx, RELICS[id].icon, rx, 38, 26, GOLD);
-    if (ui.mx > rx - 19 && ui.mx < rx + 19 && ui.my > 19 && ui.my < 57) ui.tooltip = `${RELICS[id].name} — ${RELICS[id].text}`;
-    rx += 46;
+    ctx.font = '700 12.5px Georgia, serif';
+    const pw = ctx.measureText(RELICS[id].name).width + 42;
+    if (rx + pw > W - 248) break;
+    shown.push([id, pw]);
+    rx += pw + 7;
+  }
+  let px = 716;
+  for (const [id, pw] of shown) {
+    roundRect(ctx, px, 20, pw, 36, 18);
+    ctx.fillStyle = 'rgba(255,243,207,0.96)'; ctx.fill();
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.stroke();
+    drawGlyph(ctx, RELICS[id].icon, px + 19, 38, 24, '#92400e');
+    text(ctx, RELICS[id].name, px + 34, 39, 12.5, '#26303c', 'left', '700');
+    if (ui.mx > px && ui.mx < px + pw && ui.my > 20 && ui.my < 56) ui.tooltip = `${RELICS[id].name} — ${RELICS[id].text}`;
+    px += pw + 7;
+  }
+  if (shown.length < run.relics.length) {
+    text(ctx, `+${run.relics.length - shown.length} relics`, px + 4, 39, 13, GOLD, 'left', '700');
   }
   button(ctx, ui, W - 236, 20, 104, 36, 'Deck (D)', 'deck', null, { size: 16 });
   button(ctx, ui, W - 122, 20, 96, 36, ui.muted ? 'Sound off' : 'Sound on', 'mute', null, { size: 15 });
@@ -183,8 +213,8 @@ function topBar(ctx, run, ui) {
 
 export function enemyPositions(run) {
   const n = run.combat.enemies.length;
-  const base = n === 1 ? [930] : n === 2 ? [800, 1050] : [720, 930, 1140];
-  return run.combat.enemies.map((e, i) => ({ x: base[i], y: e.def.boss ? 302 : 306 }));
+  const base = n === 1 ? [905] : n === 2 ? [765, 1035] : [665, 875, 1085];
+  return run.combat.enemies.map((e, i) => ({ x: base[i], y: 292 }));
 }
 
 function renderTitle(ctx, run, ui, t) {
@@ -193,7 +223,7 @@ function renderTitle(ctx, run, ui, t) {
   const keeper = { def: { kind: 'keeper', hue: 25, boss: true }, flash: 0, bob: 1 };
   drawEnemy(ctx, keeper, 990, 420, 1.55, t);
   text(ctx, 'ASHEN ATLAS', W / 2, 118, 86, INK, 'center', '800');
-  text(ctx, 'Deck of the Drowned Cartographer', W / 2, 172, 30, GOLD, 'center', '600');
+  text(ctx, 'Deck of the Drowned Cartographer — every card redraws the tide', W / 2, 172, 28, GOLD, 'center', '700');
   wrap(ctx, 'Chart nine drowned floors with a deck of ink and lantern-light. Read every enemy intent, ' +
     'spend your energy wisely, claim relics, and sink the Atlas Keeper before the tide takes your name.',
     W / 2, 222, 760, 19, DIM, 26);
@@ -201,9 +231,9 @@ function renderTitle(ctx, run, ui, t) {
   text(ctx, 'HOW TO PLAY', W / 2, 330, 20, GOLD, 'center', '700');
   const lines = [
     'Click a card, then click its target (keys 1–9 work too).',
-    'Energy refills each turn — unspent Block fades.',
-    'Poison ticks, Weak dulls, Vulnerable bites for +50%.',
-    'Pick your road on the map: elites pay in relics.',
+    '🌊 Attacks FLOOD the Tide (+3 dmg) — skills EBB it (+4 Block).',
+    '✦ Every 3rd card a turn: Chart Combo — draw 1, gain 4 Block.',
+    'Read the big intent bubbles. Damage previews before you commit.',
   ];
   lines.forEach((l, i) => text(ctx, l, W / 2, 362 + i * 27, 16.5, '#eef3f6', 'center'));
   button(ctx, ui, W / 2 - 150, 500, 300, 62, 'BEGIN THE DESCENT', 'start', null, { size: 22 });
@@ -222,8 +252,9 @@ function nodePos(node, rows) {
 function renderMap(ctx, run, ui, t) {
   drawBackdrop(ctx, W, H, t);
   topBar(ctx, run, ui);
-  text(ctx, 'THE DROWNED CHART', 500, 94, 34, INK, 'center', '800');
-  text(ctx, run.at ? 'Choose your next landing — gold rings are reachable' : 'Choose where the descent begins', 500, 126, 18, DIM, 'center');
+  panel(ctx, 268, 74, 464, 66, 'rgba(8,47,73,0.92)');
+  text(ctx, '🗺 THE DROWNED CHART', 500, 98, 32, INK, 'center', '800');
+  text(ctx, run.at ? 'Choose your next landing — gold rings are reachable' : 'Choose where the descent begins', 500, 126, 17, '#ffd166', 'center', '700');
   const reach = reachableNodes(run);
   // paths first
   for (const row of run.map) {
@@ -235,8 +266,8 @@ function renderMap(ctx, run, ui, t) {
         ctx.beginPath();
         ctx.moveTo(a.x, a.y - 24);
         ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2, b.x, b.y + 24);
-        ctx.strokeStyle = live ? 'rgba(232,185,60,0.95)' : 'rgba(232,213,163,0.28)';
-        ctx.lineWidth = live ? 3.5 : 2;
+        ctx.strokeStyle = live ? '#ffd166' : 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = live ? 4.5 : 2.5;
         ctx.setLineDash(live ? [] : [6, 7]);
         ctx.stroke();
         ctx.setLineDash([]);
@@ -248,7 +279,7 @@ function renderMap(ctx, run, ui, t) {
       const { x, y } = nodePos(node, run.map);
       const kind = NODE_KINDS[node.kind];
       const isReach = reach.includes(node);
-      const r = node.kind === 'boss' ? 30 : 21;
+      const r = node.kind === 'boss' ? 32 : 23;
       if (isReach) {
         ctx.beginPath(); ctx.arc(x, y, r + 9 + Math.sin(t * 4) * 3, 0, 6.29);
         ctx.strokeStyle = 'rgba(255,209,102,0.85)';
@@ -256,13 +287,18 @@ function renderMap(ctx, run, ui, t) {
         ctx.stroke();
       }
       ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29);
-      ctx.fillStyle = node.done && node !== run.at ? 'rgba(40,48,56,0.9)' : 'rgba(14,34,48,0.95)';
+      ctx.fillStyle = node.done && node !== run.at ? 'rgba(148,163,184,0.95)' : '#fff3cf';
       ctx.fill();
       ctx.strokeStyle = node === run.at ? '#ffffff' : kind.color;
       ctx.lineWidth = node === run.at ? 4 : 2.5;
       ctx.stroke();
-      drawGlyph(ctx, kind.icon, x, y, node.kind === 'boss' ? 36 : 26, node.done && node !== run.at ? '#7c8794' : kind.color);
-      text(ctx, kind.label, x, y + r + 11, 12.5, isReach ? INK : DIM, 'center', '700');
+      drawGlyph(ctx, kind.icon, x, y, node.kind === 'boss' ? 38 : 28, node.done && node !== run.at ? '#475569' : '#173a5e');
+      ctx.font = '800 12.5px Georgia, serif';
+      const lw = ctx.measureText(kind.label).width + 16;
+      roundRect(ctx, x - lw / 2, y + r + 2, lw, 19, 9);
+      ctx.fillStyle = isReach ? '#b45309' : 'rgba(8,47,73,0.88)';
+      ctx.fill();
+      text(ctx, kind.label, x, y + r + 12, 12.5, '#ffffff', 'center', '800');
       if (isReach) ui.buttons.push({ x: x - r, y: y - r, w: r * 2, h: r * 2 + 16, action: 'node', data: node });
       if (ui.mx > x - r && ui.mx < x + r && ui.my > y - r && ui.my < y + r) {
         ui.tooltip = {
@@ -299,60 +335,112 @@ function renderCombat(ctx, run, ui, t) {
   ctx.save();
   if (c.shake > 0.02) ctx.translate((Math.random() - 0.5) * 14 * c.shake, (Math.random() - 0.5) * 10 * c.shake);
   topBar(ctx, run, ui);
-  text(ctx, boss ? 'THE ATLAS KEEPER' : c.kind === 'elite' ? 'ELITE ENCOUNTER' : `Floor ${run.floor} — Combat`,
-    W / 2, 92, 26, boss ? '#ff8fa3' : INK, 'center', '800');
-  text(ctx, `Turn ${c.turn}`, W / 2, 120, 16, DIM, 'center');
+
+  // Hook banner + Tide gauge in one panel — the game's promise and its
+  // signature meter, impossible to miss, clear of the intent bubbles.
+  const bannerGrad = ctx.createLinearGradient(252, 0, 1028, 0);
+  if (boss) { bannerGrad.addColorStop(0, '#7f1d3a'); bannerGrad.addColorStop(0.5, '#c9184a'); bannerGrad.addColorStop(1, '#7f1d3a'); }
+  else { bannerGrad.addColorStop(0, '#0e7490'); bannerGrad.addColorStop(0.5, '#0891b2'); bannerGrad.addColorStop(1, '#0e7490'); }
+  roundRect(ctx, 252, 66, 776, 62, 12);
+  ctx.fillStyle = bannerGrad; ctx.fill();
+  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5; ctx.stroke();
+  text(ctx, boss
+    ? `⚠ FINAL BOSS — THE ATLAS KEEPER${c.bossPhase === 2 ? ' · 🔥 ENRAGED' : c.bossPhase === 3 ? ' · ☠ DESPERATE' : ''} ⚠`
+    : '🌊 ASHEN ATLAS — every card redraws the tide 🌙',
+    W / 2, 88, boss ? 23 : 21, '#ffffff', 'center', '800');
+  const tide = c.tide;
+  const tName = tideName(tide);
+  text(ctx, `TIDE ${tName} ${tide > 0 ? '+' + tide : tide} — ${tName === 'FLOOD' ? 'Attacks +3 dmg' : tName === 'EBB' ? 'Skills +4 Block, +2 Poison' : 'Flood ≥+2 · Ebb ≤−2'}`,
+    272, 113, 14.5, '#ffffff', 'left', '800');
+  for (let i = -3; i <= 3; i++) {
+    const gx = 596 + (i + 3) * 27;
+    roundRect(ctx, gx, 105, 21, 15, 5);
+    ctx.fillStyle = i === tide ? (tide >= 2 ? '#7dd3fc' : tide <= -2 ? '#c4b5fd' : '#facc15')
+      : Math.abs(i) >= 2 ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.22)';
+    ctx.fill();
+    if (i === tide) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+  const pips = '●'.repeat(c.chain % 3) + '○'.repeat(3 - (c.chain % 3));
+  text(ctx, `✦ COMBO ${pips} · Turn ${c.turn}${c.kind === 'elite' ? ' · ELITE' : ''}`, 1008, 113, 14.5, '#ffd166', 'right', '800');
+
+  // combat log, compact, top-left
+  panel(ctx, 16, 136, 318, 86, 'rgba(8,47,73,0.82)');
+  text(ctx, 'CHART LOG', 32, 152, 13, GOLD, 'left', '800');
+  let logY = 172;
+  for (const line of run.log.slice(-2)) {
+    logY += wrap(ctx, line, 32, logY, 288, 13, '#e0f2fe', 16, 'left') * 16 + 2;
+  }
 
   // hero
-  drawHero(ctx, 250, 350, 1.35, t, c.shake);
-  text(ctx, 'The Cartographer', 250, 492, 18, INK, 'center', '700');
-  hpBar(ctx, 150, 506, 200, run.hp, run.maxHp, c.block);
-  statusChips(ctx, 130, 534, [
+  drawHero(ctx, 205, 330, 1.12, t, c.shake);
+  text(ctx, 'The Cartographer (you)', 205, 450, 18, '#ffffff', 'center', '800');
+  hpBar(ctx, 105, 464, 200, run.hp, run.maxHp, c.block);
+  statusChips(ctx, 92, 488, [
     ['Strength', c.strength, '#ffb35c'], ['Weak', c.weak, '#c9a6ff'],
     ['Vuln', c.vuln, '#ff8fa3'], ['Thorns', c.thorns, '#8be06a'],
     ['Block/turn', c.blockPerTurn, '#9fd8ff'],
   ]);
+
+  // damage preview for the hovered / selected card
+  const focusCard = c.selected || ui.hoverCard;
+  const focusIsAttack = focusCard && c.hand.includes(focusCard) &&
+    cardDef(focusCard).fx.some(([op]) => ['dmg', 'hits', 'dmgAll', 'randomHits'].includes(op));
 
   // enemies
   const positions = enemyPositions(run);
   c.enemies.forEach((enemy, i) => {
     const { x, y } = positions[i];
     if (enemy.dead) {
-      ctx.globalAlpha = 0.25;
-      drawEnemy(ctx, enemy, x, y + 30, enemy.def.boss ? 1.5 : 1.15, t);
+      ctx.globalAlpha = 0.3;
+      drawEnemy(ctx, enemy, x, y + 26, enemy.def.boss ? 1.3 : 1.0, t);
       ctx.globalAlpha = 1;
-      text(ctx, 'SUNK', x, y + 40, 24, '#ff6b6b', 'center', '800');
+      text(ctx, 'SUNK', x, y + 36, 26, '#ff6b6b', 'center', '800');
       return;
     }
-    const scale = enemy.def.boss ? 1.55 : 1.18;
+    const scale = enemy.def.boss ? 1.32 : 1.05;
     drawEnemy(ctx, enemy, x, y, scale, t);
-    // intent bubble — readable before the hit lands
+    // intent bubble — big words, readable before the hit lands
     const label = intentText(enemy);
-    ctx.font = '800 21px Georgia, serif';
-    const bw = ctx.measureText(label).width + 30;
-    const bx = x - bw / 2, by = y - (enemy.def.boss ? 238 : 168);
-    roundRect(ctx, bx, by, bw, 40, 12);
-    ctx.fillStyle = 'rgba(42,14,20,0.92)';
+    ctx.font = '800 24px Georgia, serif';
+    const bw = ctx.measureText(label).width + 36;
+    const bx = enemy.def.boss ? x + 96 : x - bw / 2;
+    const by = enemy.def.boss ? 140 : y - 158;
+    roundRect(ctx, bx, by, bw, 48, 14);
+    ctx.fillStyle = '#fff1f2';
     ctx.fill();
-    ctx.strokeStyle = '#ff8fa3';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#e11d48';
+    ctx.lineWidth = 3;
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(x - 8, by + 40); ctx.lineTo(x + 8, by + 40); ctx.lineTo(x, by + 52); ctx.closePath();
-    ctx.fillStyle = 'rgba(42,14,20,0.92)';
+    const tipX = enemy.def.boss ? bx + 26 : x;
+    ctx.moveTo(tipX - 9, by + 48); ctx.lineTo(tipX + 9, by + 48); ctx.lineTo(tipX, by + 62); ctx.closePath();
+    ctx.fillStyle = '#fff1f2';
     ctx.fill();
-    text(ctx, label, x, by + 21, 21, '#ffd9e0', 'center', '800');
-    text(ctx, enemy.name, x, y + 128, 19, INK, 'center', '700');
-    hpBar(ctx, x - 95, y + 140, 190, enemy.hp, enemy.maxHp, enemy.block);
-    statusChips(ctx, x - 95, y + 166, [
+    text(ctx, label, bx + bw / 2, by + 25, 24, '#9f1239', 'center', '800');
+    text(ctx, enemy.name + (enemy.def.boss && c.bossPhase > 1 ? ` — Phase ${c.bossPhase}` : ''),
+      x, y + 128, 20, '#ffffff', 'center', '800');
+    hpBar(ctx, x - 100, y + 142, 200, enemy.hp, enemy.maxHp, enemy.block);
+    statusChips(ctx, x - 100, y + 166, [
       ['☠ Poison', enemy.poison, '#8be06a'], ['Weak', enemy.weak, '#c9a6ff'],
       ['Vuln', enemy.vuln, '#ff8fa3'], ['Strength', enemy.strength, '#ffb35c'],
     ]);
+    if (focusIsAttack) {
+      const dmg = previewDamage(run, focusCard, enemy);
+      const lethal = dmg >= enemy.hp;
+      const chip = lethal ? `☠ LETHAL −${dmg} HP` : `→ −${dmg} HP`;
+      ctx.font = '800 19px Georgia, serif';
+      const cw = ctx.measureText(chip).width + 28;
+      roundRect(ctx, x - cw / 2, y - 42, cw, 36, 11);
+      ctx.fillStyle = lethal ? '#dc2626' : '#facc15';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+      text(ctx, chip, x, y - 23, 19, lethal ? '#ffffff' : '#713f12', 'center', '800');
+    }
     const targeted = c.selected && needsTarget(c.selected);
     if (targeted) {
-      ctx.beginPath(); ctx.arc(x, y, 104 + Math.sin(t * 5) * 4, 0, 6.29);
-      ctx.strokeStyle = 'rgba(255,209,102,0.9)';
-      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(x, y, 98 + Math.sin(t * 5) * 4, 0, 6.29);
+      ctx.strokeStyle = 'rgba(255,209,102,0.95)';
+      ctx.lineWidth = 3.5;
       ctx.setLineDash([10, 8]);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -363,65 +451,71 @@ function renderCombat(ctx, run, ui, t) {
     }
   });
 
-  // combat log
-  panel(ctx, 24, 138, 302, 112, 'rgba(8,22,32,0.72)');
-  text(ctx, 'CHART LOG', 40, 156, 14, GOLD, 'left', '700');
-  let logY = 178;
-  for (const line of run.log.slice(-3)) {
-    logY += wrap(ctx, line, 40, logY, 272, 13.5, DIM, 17, 'left') * 17 + 3;
-  }
-
-  // energy orb + piles
-  ctx.beginPath(); ctx.arc(84, 636, 46, 0, 6.29);
-  const orb = ctx.createRadialGradient(70, 620, 6, 84, 636, 48);
-  orb.addColorStop(0, '#ffe9a8'); orb.addColorStop(1, '#b87a1e');
+  // energy orb + piles, bottom corners clear of the hand
+  ctx.beginPath(); ctx.arc(66, 596, 44, 0, 6.29);
+  const orb = ctx.createRadialGradient(52, 580, 6, 66, 596, 46);
+  orb.addColorStop(0, '#ffe9a8'); orb.addColorStop(1, '#d97706');
   ctx.fillStyle = orb; ctx.fill();
-  ctx.strokeStyle = '#5a3d10'; ctx.lineWidth = 3; ctx.stroke();
-  text(ctx, `${c.energy}/${c.maxEnergy}`, 84, 632, 27, '#2a1c08', 'center', '800');
-  text(ctx, 'ENERGY', 84, 658, 12, '#2a1c08', 'center', '800');
+  ctx.strokeStyle = '#92400e'; ctx.lineWidth = 3; ctx.stroke();
+  text(ctx, `${c.energy}/${c.maxEnergy}`, 66, 592, 27, '#451a03', 'center', '800');
+  text(ctx, 'ENERGY', 66, 618, 12, '#451a03', 'center', '800');
   const pile = (x, label, count, glyph) => {
-    roundRect(ctx, x, 600, 64, 88, 9);
-    ctx.fillStyle = 'rgba(20,44,62,0.95)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(244,227,178,0.7)'; ctx.lineWidth = 2; ctx.stroke();
-    drawGlyph(ctx, glyph, x + 32, 632, 34, INK);
-    text(ctx, String(count), x + 32, 662, 19, INK, 'center', '800');
-    text(ctx, label, x + 32, 702, 12.5, DIM, 'center', '700');
+    roundRect(ctx, x, 560, 58, 78, 9);
+    ctx.fillStyle = 'rgba(14,116,144,0.97)'; ctx.fill();
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.stroke();
+    drawGlyph(ctx, glyph, x + 29, 588, 32, '#ffffff');
+    text(ctx, String(count), x + 29, 618, 19, '#ffffff', 'center', '800');
+    text(ctx, label, x + 29, 652, 12, '#ffffff', 'center', '800');
   };
-  pile(150, 'DRAW', c.drawPile.length, 'atlas');
-  pile(1066, 'DISCARD', c.discardPile.length, 'page');
-  if (c.exhaustPile.length) text(ctx, `Exhausted ${c.exhaustPile.length}`, 1098, 586, 14, DIM, 'center');
+  pile(126, 'DRAW', c.drawPile.length, 'atlas');
+  pile(1096, 'DISCARD', c.discardPile.length, 'page');
+  if (c.exhaustPile.length) text(ctx, `Exhausted ${c.exhaustPile.length}`, 1125, 540, 14, DIM, 'center', '700');
 
-  button(ctx, ui, 1128, 492, 132, 58, 'END TURN', 'endTurn', null, { size: 19 });
-  text(ctx, 'Space / E', 1194, 566, 13, DIM, 'center');
+  button(ctx, ui, 1166, 560, 104, 78, 'END TURN', 'endTurn', null, { size: 18 });
+  text(ctx, 'Space / E', 1218, 652, 12.5, '#ffffff', 'center', '700');
   if (c.selected) {
-    text(ctx, needsTarget(c.selected)
+    const msg = needsTarget(c.selected)
       ? `Choose a target for ${cardDef(c.selected).name} — click an enemy (Esc cancels)`
-      : `Click again to play ${cardDef(c.selected).name}`,
-      W / 2, 472, 18, '#ffd166', 'center', '700');
+      : `Click again to play ${cardDef(c.selected).name}`;
+    ctx.font = '800 18px Georgia, serif';
+    const mw = ctx.measureText(msg).width + 36;
+    roundRect(ctx, W / 2 - mw / 2, 452, mw, 36, 11);
+    ctx.fillStyle = 'rgba(8,47,73,0.95)'; ctx.fill();
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.stroke();
+    text(ctx, msg, W / 2, 471, 18, '#ffd166', 'center', '800');
   }
 
-  // hand of cards, fanned
+  // hand of cards — fully on screen, no overlap, text readable
   const n = c.hand.length;
-  const cardW = n > 7 ? 132 : 152;
-  const spacing = n > 1 ? Math.min(cardW * 0.82, 760 / (n - 1)) : 0;
+  const cardW = n <= 5 ? 150 : n === 6 ? 134 : n === 7 ? 120 : 108;
+  const spacing = cardW + 10;
   const startX = W / 2 - (spacing * (n - 1)) / 2 - cardW / 2;
   c.hand.forEach((card, i) => {
     const selected = c.selected === card;
     const hover = ui.hoverCard === card;
     const x = startX + i * spacing;
-    const y = 496 - (selected ? 48 : hover ? 30 : 0) + Math.abs(i - (n - 1) / 2) * 7;
-    const angle = (i - (n - 1) / 2) * 0.035;
+    const y = 500 - (selected ? 26 : hover ? 16 : 0);
+    const bonus = cardBonuses(run, card);
+    const def = cardDef(card);
+    let tag = null, tagColor = '#0e7490';
+    if (def.type === 'attack' && bonus.dmg) { tag = `🌊 +${bonus.dmg} DMG`; tagColor = '#0284c7'; }
+    else if (def.type === 'skill' && bonus.block) { tag = `🌙 +${bonus.block} BLOCK`; tagColor = '#7c3aed'; }
+    else if ((c.chain + 1) % 3 === 0) { tag = '✦ COMBO NEXT'; tagColor = '#b45309'; }
     drawCard(ctx, card, x, y, cardW, {
-      angle, selected, glow: canPlay(run, card), dim: !canPlay(run, card),
+      selected, glow: canPlay(run, card), dim: !canPlay(run, card), tag, tagColor,
     });
-    text(ctx, String(i + 1), x + cardW - 12, y + 14, 14, 'rgba(255,255,255,0.75)', 'center', '700');
-    ui.buttons.push({ x, y, w: cardW, h: cardW * 1.42, action: 'card', data: card, card: true });
+    // key hint chip
+    ctx.beginPath(); ctx.arc(x + cardW - 4, y + 4, 13, 0, 6.29);
+    ctx.fillStyle = 'rgba(8,47,73,0.95)'; ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+    text(ctx, String(i + 1), x + cardW - 4, y + 5, 14, '#ffffff', 'center', '800');
+    ui.buttons.push({ x, y, w: cardW, h: cardW * 1.36, action: 'card', data: card, card: true });
   });
 
   // floaters
   for (const f of c.floaters) {
     ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
-    text(ctx, f.text, f.x, f.y - (1 - f.life) * 56, 26, f.color, 'center', '800');
+    text(ctx, f.text, f.x, f.y - (1 - f.life) * 56, 27, f.color, 'center', '800');
   }
   ctx.globalAlpha = 1;
   ctx.restore();
@@ -431,7 +525,7 @@ function renderReward(ctx, run, ui, t) {
   drawBackdrop(ctx, W, H, t, 'rest');
   topBar(ctx, run, ui);
   text(ctx, 'VICTORY — CHOOSE A CARD', W / 2, 118, 38, INK, 'center', '800');
-  text(ctx, `You salvaged ${run.reward.gold} gold. Draft one card into your deck, or sail on lean.`,
+  text(ctx, `You salvaged ${run.reward.gold} gold and caught your breath (+4 HP). Draft one card, or sail on lean.`,
     W / 2, 158, 19, DIM, 'center');
   run.reward.cards.forEach((id, i) => {
     const x = 300 + i * 250;
@@ -542,7 +636,7 @@ function renderDeck(ctx, run, ui, t) {
     const hover = ui.mx > x && ui.mx < x + cardW && ui.my > y && ui.my < y + 188;
     drawCard(ctx, card, x, hover && picking ? y - 8 : y, cardW, { glow: hover && picking, dim: card.upgraded && ui.deckMode === 'upgrade' });
     if (picking && !(card.upgraded && ui.deckMode === 'upgrade')) {
-      ui.buttons.push({ x, y, w: cardW, h: 188, action: 'deckPick', data: card, card: true });
+      ui.buttons.push({ x, y, w: cardW, h: 180, action: 'deckPick', data: card, card: true });
     }
   });
   if (!picking) button(ctx, ui, W / 2 - 100, 648, 200, 48, 'Close (D)', 'closeDeck', null, { size: 18 });
