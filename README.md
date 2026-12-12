@@ -4,17 +4,28 @@
 [![rank](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600/bayipanda85-ux/ashen-atlas-akun4/rank.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261212-1600)
 [![reward](https://make.fun/badge/best-roguelike-deckbuilder-game-20261212-1600/bayipanda85-ux/ashen-atlas-akun4/reward.svg)](https://make.fun/bounty/best-roguelike-deckbuilder-game-20261212-1600?utm_source=github&utm_medium=readme&utm_campaign=best-roguelike-deckbuilder-game-20261212-1600)
 
-**Ashen Atlas — Deck of the Drowned Cartographer.** A complete roguelike
-deckbuilder in plain canvas and WebAudio: no library, no assets, no network.
-Chart a branching map of nine drowned floors (combat, elite, rest, shop,
-mystery, and the Atlas Keeper boss), read every enemy's intent bubble before
-it hits, and spend 3 energy a turn from a hand of five. 25 original cards
-combine into plans — poison that ticks, Weak and Vulnerable, Strength,
-Thorns, exhaust, card draw and energy tricks — while 8 relics, gold, card
-drafts, card removal and card upgrades (+3 on every number) reshape the deck
-each run. Eight hand-drawn enemy kinds, a seeded run generator, combat log,
-damage floaters, deck viewer, and synthesized sea-drone music with full
-sound effects. Playable by mouse alone or keyboard alone (1–9 select,
+**Ashen Atlas — Deck of the Drowned Cartographer.** *Every card redraws
+the tide.* A complete roguelike deckbuilder in plain canvas and WebAudio:
+no library, no assets, no network — now in bright sunlit ink, with every
+card fully on screen and its rules on readable parchment. Chart a
+branching map of nine drowned floors (combat, elite, rest, shop, mystery,
+and the Atlas Keeper boss) and spend 3 energy a turn from a hand of five.
+
+The signature system is the **Tide**: attacks push it toward **Flood**
+(+3 damage), skills pull it toward **Ebb** (+4 Block, +2 Poison), and it
+calms one step each turn, so the order you play cards in is a real
+decision. Alternating card types earns a **Crosswind** +2, and every 3rd
+card in a turn completes a **Chart Combo** (draw 1, gain 4 Block).
+Enemy intents are big plain words (`⚔ ATK 12`), hovering a card previews
+exact damage through Block (with a red LETHAL chip), and relics show
+their names in the HUD. 31 original cards (poison, Weak, Vulnerable,
+Strength, Thorns, exhaust, draw, energy and tide-shifting tricks), 11
+relics, 9 hand-drawn enemy kinds including the Lantern Moth, 5 mystery
+events, gold, card drafts, removal and upgrades (+3 on every number).
+The Atlas Keeper fights in phases — he **enrages** at half health and
+turns **desperate** at a quarter — under a FINAL BOSS banner. Seeded
+runs, combat log, damage floaters, deck viewer, synthesized sea-drone
+music with full sound effects, and mouse-or-keyboard play (1–9 select,
 Enter confirm, Space/E end turn, D deck, M mute).
 
 ## Run it
