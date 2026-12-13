@@ -149,6 +149,8 @@ export function startCombat(run, kind) {
   };
   if (run.relics.includes('tide_amulet')) run.combat.block += 4;
   if (run.relics.includes('thorn_chart')) run.combat.thorns += 2;
+  if (run.relics.includes('sunward_lens')) run.combat.strength += 1;
+  if (run.relics.includes('dawn_sail')) run.combat.block += 6;
   run.screen = 'combat';
   run.stats.combats++;
   if (kind === 'elite') run.stats.elites++;
@@ -213,7 +215,8 @@ export function beginPlayerTurn(run, first = false) {
   c.block = first ? c.block : 0;
   if (c.blockPerTurn) c.block += c.blockPerTurn;
   c.energy = c.maxEnergy + (first && run.relics.includes('storm_lantern') ? 1 : 0);
-  const draw = 5 + (first && run.relics.includes('inkwell') ? 1 : 0);
+  const draw = 5 + (first && run.relics.includes('inkwell') ? 1 : 0)
+    + (first && run.relics.includes('dawn_sail') ? 1 : 0);
   drawCards(run, draw);
   for (const e of c.enemies) if (!e.dead) rollIntent(run, e);
   c.selected = null;
