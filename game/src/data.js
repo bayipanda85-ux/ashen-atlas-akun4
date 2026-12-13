@@ -82,6 +82,15 @@ export const CARDS = {
   ninth_wave:   { name: 'The Ninth Wave', cost: 3, type: 'attack', rarity: 'rare', art: 'storm',
                   text: 'Deal 13 damage to ALL enemies. Draw 1 card.',
                   fx: [['dmgAll', 13], ['draw', 1]] },
+  sunward_chart:{ name: 'Sunward Chart', cost: 1, type: 'skill', rarity: 'common', art: 'eye',
+                  text: 'Gain 7 Block. Draw 1 card. Push the Tide toward Flood.',
+                  fx: [['block', 7], ['draw', 1], ['tideShift', 1]] },
+  keeper_bane:  { name: "Keeper's Bane", cost: 2, type: 'attack', rarity: 'uncommon', art: 'anchor',
+                  text: 'Deal 11 damage. Apply 2 Vulnerable and 1 Weak.',
+                  fx: [['dmg', 11], ['vuln', 2], ['weak', 1]] },
+  dawn_ink:     { name: 'Dawn Ink', cost: 1, type: 'power', rarity: 'rare', art: 'lantern',
+                  text: 'Gain 1 Strength. Start turns with 2 Block.',
+                  fx: [['strength', 1], ['blockPerTurn', 2]] },
   sodden_page:  { name: 'Sodden Page', cost: 1, type: 'curse', rarity: 'curse', art: 'page',
                   text: 'Unplayable. It only weighs the deck down.', fx: [], unplayable: true },
 };
@@ -104,6 +113,8 @@ export const RELICS = {
   moon_compass: { name: 'Moon Compass', icon: 'compass', text: 'Start each combat at Flood Tide: attacks +3.' },
   tideglass:    { name: 'Tideglass', icon: 'amulet', text: 'Every 3rd card each turn also grants 1 Energy.' },
   chart_ring:   { name: "Cartographer's Ring", icon: 'coin', text: 'Raise max HP by 6 and heal 6.' },
+  sunward_lens: { name: 'Sunward Lens', icon: 'lantern', text: 'Start each combat with 1 Strength.' },
+  dawn_sail:    { name: 'Dawn Sail', icon: 'feather', text: 'Start each combat with 6 Block and draw 1 extra card on turn 1.' },
 };
 
 // Enemy move lists: the engine walks them with a little seeded shuffle so
@@ -125,9 +136,9 @@ export const ENEMIES = {
     moves: [['attack', 12], ['buff', 'strength', 2], ['multi', 3, 4], ['block', 10]] },
   lantern_moth: { name: 'Lantern Moth', hp: [22, 28], kind: 'moth', hue: 42,
     moves: [['attack', 6], ['multi', 2, 4], ['debuff', 'weak', 1], ['attack', 8]] },
-  atlas_keeper: { name: 'The Atlas Keeper', hp: [100, 100], kind: 'keeper', hue: 25, boss: true,
+  atlas_keeper: { name: 'The Atlas Keeper', hp: [96, 96], kind: 'keeper', hue: 25, boss: true,
     moves: [['attack', 13], ['debuff', 'vuln', 2], ['multi', 3, 5], ['block', 12],
-            ['buff', 'strength', 2], ['attack', 16]] },
+            ['buff', 'strength', 2], ['attack', 15]] },
 };
 
 export const ENCOUNTERS = {
