@@ -18,9 +18,10 @@ decision. Alternating card types earns a **Crosswind** +2, and every 3rd
 card in a turn completes a **Chart Combo** (draw 1, gain 4 Block).
 Enemy intents are big plain words (`⚔ ATK 12`), hovering a card previews
 exact damage through Block (with a red LETHAL chip), and relics show
-their names in the HUD. 34 original cards (poison, Weak, Vulnerable,
+their names in the HUD. 36 original cards (poison, Weak, Vulnerable,
 Strength, Thorns, exhaust, draw, energy and tide-shifting tricks —
-including the round-3 Sunward Chart, Keeper's Bane and Dawn Ink), 13
+including the round-3 Sunward Chart, Keeper's Bane, Dawn Ink,
+Glass Harbor and First Light), 13
 relics (new: Sunward Lens, Dawn Sail), 9 hand-drawn enemy kinds
 including the Lantern Moth, 5 mystery
 events, gold, card drafts, removal and upgrades (+3 on every number).
