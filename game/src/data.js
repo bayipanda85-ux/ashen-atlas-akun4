@@ -91,6 +91,12 @@ export const CARDS = {
   dawn_ink:     { name: 'Dawn Ink', cost: 1, type: 'power', rarity: 'rare', art: 'lantern',
                   text: 'Gain 1 Strength. Start turns with 2 Block.',
                   fx: [['strength', 1], ['blockPerTurn', 2]] },
+  glass_harbor: { name: 'Glass Harbor', cost: 1, type: 'skill', rarity: 'uncommon', art: 'shield',
+                  text: 'Gain 8 Block. Apply 2 Poison to ALL enemies. Pull the Tide toward Ebb.',
+                  fx: [['block', 8], ['poisonAll', 2], ['tideShift', -1]] },
+  first_light:  { name: 'First Light', cost: 0, type: 'attack', rarity: 'rare', art: 'lantern',
+                  text: 'Deal 6 damage. Gain 1 Energy. Push the Tide toward Flood. Exhaust.',
+                  fx: [['dmg', 6], ['energy', 1], ['tideShift', 1], ['exhaustSelf', 1]] },
   sodden_page:  { name: 'Sodden Page', cost: 1, type: 'curse', rarity: 'curse', art: 'page',
                   text: 'Unplayable. It only weighs the deck down.', fx: [], unplayable: true },
 };
